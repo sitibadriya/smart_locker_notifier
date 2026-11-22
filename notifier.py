@@ -148,12 +148,21 @@ def build_payload(
     alert_key=""
 ):
     occurred_at = occurred_at or utc_now()
- 
+
+    # Samakan nilai level dengan parser Flutter foreground dan Web Service Worker.
+    level_by_category = {
+        "INFO": "info",
+        "WASPADA": "warning",
+        "BAHAYA": "danger",
+        "RECOVERY": "info",
+    }
+    category_key = str(category).strip().upper()
+
     return {
         "event_id": str(event_id),
         "alert_key": str(alert_key or ""),
-        "category": str(category),
-        "level": str(category).lower(),
+        "category": category_key,
+        "level": level_by_category.get(category_key, category_key.lower()),
         "idLocker": str(locker),
         "locker_id": str(locker),
         "locker": str(locker),
@@ -419,7 +428,17 @@ def send_warning(
         alert_key=warning_key
     )
  
-    return result["sent"] > 0
+    # Jangan menahan warning selama cooldown jika pengiriman gagal total.
+    if result["sent"] == 0:
+        with lock:
+            if last_warning.get(cooldown_key) == now:
+                if previous:
+                    last_warning[cooldown_key] = previous
+                else:
+                    last_warning.pop(cooldown_key, None)
+        return False
+
+    return True
  
  
 # ================= DANGER =================

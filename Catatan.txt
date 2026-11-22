@@ -1,0 +1,117 @@
+PANDUAN MENJALANKAN PYTHON NOTIFIER - SMART LOCKER
+
+Lokasi folder: C:_locker_notifier File utama: notifier.py
+
+Fungsi: Notifier memantau aktivitas Firestore pada collection
+locker-activity dan mengirim notifikasi melalui Firebase Cloud Messaging
+(FCM) ke perangkat yang terdaftar aktif pada collection
+notification-devices. Android dan Web didukung.
+
+A. PERSIAPAN
+
+Pastikan folder C:_locker_notifier berisi notifier.py, folder venv, dan
+file serviceAccountKey.json.
+
+PENTING: serviceAccountKey.json adalah kredensial rahasia Firebase.
+Jangan membagikan file ini, mengunggahnya ke chat, atau memasukkannya ke
+GitHub.
+
+B. MENJALANKAN NOTIFIER
+
+1.  Buka Windows PowerShell.
+
+2.  Masuk ke folder:
+
+    cd C:_locker_notifier
+
+3.  Aktifkan virtual environment:
+
+    ..ps1
+
+4.  Jalankan notifier:
+
+    python notifier.py
+
+5.  Biarkan PowerShell tetap terbuka. Notifier berjalan selama proses
+    Python masih aktif.
+
+C. JIKA VIRTUAL ENVIRONMENT BELUM ADA
+
+Periksa isi folder dengan:
+
+dir
+
+Jika folder venv belum ada, buat:
+
+py -m venv venv
+
+Aktifkan:
+
+..ps1
+
+Pasang dependency:
+
+python -m pip install –upgrade pip python -m pip install firebase-admin
+google-cloud-firestore
+
+Jika tersedia file requirements.txt, gunakan:
+
+python -m pip install -r requirements.txt
+
+Kemudian jalankan:
+
+python notifier.py
+
+D. JIKA POWERSHELL MENOLAK ACTIVATE.PS1
+
+Jika muncul pesan bahwa script execution disabled, jalankan:
+
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+
+Lalu ulangi:
+
+..ps1
+
+Pengaturan Scope Process hanya berlaku untuk sesi PowerShell tersebut.
+
+E. TANDA NOTIFIER BERJALAN
+
+Pada startup sebelumnya, notifier menampilkan informasi: - Firestore
+collection locker-activity sedang dipantau. - FCM Android dan Web
+aktif. - Ambang deteksi: 3 kali dalam 60 detik. - Cooldown notifikasi:
+300 detik. - Snapshot awal dilewati agar aktivitas lama tidak langsung
+diproses ulang.
+
+Jika pesan startup muncul, biarkan terminal tetap terbuka.
+
+F. MENGHENTIKAN NOTIFIER
+
+Tekan Ctrl + C pada PowerShell.
+
+G. JIKA NOTIFIKASI TIDAK MASUK
+
+Periksa: 1. Terminal notifier masih berjalan dan tidak menampilkan
+error. 2. serviceAccountKey.json tersedia dan berasal dari Firebase
+project yang benar. 3. Token FCM perangkat sudah terdaftar. 4. Dokumen
+pada collection notification-devices berstatus aktif/enabled. 5.
+Komputer dan perangkat memiliki koneksi internet. 6. Aplikasi memiliki
+izin notifikasi. 7. Konfigurasi Firebase aplikasi dan notifier mengarah
+ke project yang sama.
+
+Menjalankan notifier saja tidak menjamin notifikasi masuk jika token
+perangkat belum terdaftar atau status perangkat tidak aktif.
+
+H. PERINTAH HARIAN
+
+Jalankan berurutan:
+
+cd C:_locker_notifier ..ps1 python notifier.py
+
+Biarkan PowerShell tetap terbuka selama notifier digunakan.
+
+I. KEAMANAN
+
+Jangan membagikan serviceAccountKey.json, private key Firebase, token
+FCM, password, atau kredensial akun. Sebelum mengirim screenshot
+terminal untuk troubleshooting, pastikan tidak ada informasi rahasia
+yang terlihat.
