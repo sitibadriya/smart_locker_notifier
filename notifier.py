@@ -22,7 +22,7 @@ if not firebase_admin._apps:
 db = firestore.client()
  
 activity_ref = db.collection("locker-activity")
-devices_ref = db.collection("notification-devices")
+devices_ref = db.collection("python-notification-devices")
 notifications_ref = db.collection("notifications")
  
 # ================= SETTINGS =================
