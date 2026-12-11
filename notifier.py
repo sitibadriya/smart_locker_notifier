@@ -887,6 +887,132 @@ def on_activity_snapshot(
         print("[IGNORE] Event tidak dikenali:", event_id)
  
  
+# ================= ESP32 OFFLINE (P14) =================
+#
+# Perangkat menulis lastSeen (waktu server) ke locker-config/<id> tiap
+# ~30 detik. Bila lastSeen lebih tua dari "tidakAktifDetik" (pengaturan/umum,
+# sama dengan batas "perangkat dianggap mati" di dasbor web), kirim WASPADA
+# "ESP32 offline" satu kali. Saat detak kembali, kirim RECOVERY satu kali.
+# Cooldown 5 menit tetap dikelola send_warning.
+
+config_ref = db.collection("locker-config")
+settings_ref = db.collection("pengaturan").document("umum")
+
+OFFLINE_CHECK_INTERVAL = 30
+OFFLINE_DEFAULT = 300
+OFFLINE_MIN = 120
+OFFLINE_MAX = 3600
+OFFLINE_KEY = safe_key("esp32-offline")
+
+# Nilai sah terakhir; dipakai bila pengaturan gagal dibaca atau rusak.
+last_valid_offline = OFFLINE_DEFAULT
+
+# locker -> True bila notifikasi offline sudah terkirim dan belum pulih
+offline_state = {}
+
+
+def read_offline_threshold():
+    global last_valid_offline
+
+    try:
+        data = settings_ref.get().to_dict() or {}
+        nilai = data.get("tidakAktifDetik")
+        lama = data.get("dataLamaDetik")
+
+        valid = (
+            isinstance(nilai, int)
+            and not isinstance(nilai, bool)
+            and OFFLINE_MIN <= nilai <= OFFLINE_MAX
+            and (
+                not isinstance(lama, int)
+                or isinstance(lama, bool)
+                or nilai > lama
+            )
+        )
+
+        if valid:
+            last_valid_offline = nilai
+
+    except Exception as error:
+        print(f"[OFFLINE] Gagal membaca pengaturan: {error}")
+
+    return last_valid_offline
+
+
+def to_utc(value):
+    if hasattr(value, "to_datetime"):
+        value = value.to_datetime()
+
+    if not isinstance(value, datetime):
+        return None
+
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+
+    return value.astimezone(timezone.utc)
+
+
+def check_device_offline():
+    threshold = read_offline_threshold()
+    now = utc_now()
+
+    for doc in config_ref.stream():
+        locker = doc.id
+        seen = to_utc((doc.to_dict() or {}).get("lastSeen"))
+
+        # Firmware belum pernah mengirim detak: belum bisa dinilai.
+        if seen is None:
+            continue
+
+        age = (now - seen).total_seconds()
+
+        if age >= threshold:
+            if offline_state.get(locker):
+                continue
+
+            sent = send_warning(
+                locker,
+                f"ESP32 offline: tidak ada data selama "
+                f"{int(age // 60)} menit.",
+                action=(
+                    f"Periksa daya dan Wi-Fi perangkat locker {locker}."
+                ),
+                occurred_at=seen,
+                warning_key=OFFLINE_KEY
+            )
+
+            if sent:
+                with lock:
+                    active_alerts[(locker, OFFLINE_KEY)] = {
+                        "started_at": now,
+                        "event_id": None
+                    }
+
+                offline_state[locker] = True
+
+        elif offline_state.get(locker):
+            recovered = send_recovery(
+                locker,
+                "ESP32 kembali online.",
+                alert_key=OFFLINE_KEY,
+                action=f"Locker {locker} kembali terhubung.",
+                occurred_at=seen
+            )
+
+            if recovered:
+                offline_state[locker] = False
+
+
+def offline_loop():
+    while True:
+        try:
+            check_device_offline()
+        except Exception as error:
+            print(f"[OFFLINE] Pemeriksaan gagal: {error}")
+
+        time.sleep(OFFLINE_CHECK_INTERVAL)
+
+
 # ================= START =================
  
 def main():
@@ -894,10 +1020,16 @@ def main():
         on_activity_snapshot
     )
  
+    threading.Thread(
+        target=offline_loop,
+        daemon=True
+    ).start()
+
     print("====================================")
     print(" SMART LOCKER NOTIFIER AKTIF")
     print("====================================")
     print("Monitoring Firestore: locker-activity")
+    print("Monitoring Firestore: locker-config (lastSeen, ESP32 offline)")
     print("Android + Web FCM aktif")
     print(f"Fingerprint gagal: {FAIL_LIMIT}x/{FAIL_WINDOW}s")
     print(f"Cooldown WASPADA: {WARNING_COOLDOWN}s")

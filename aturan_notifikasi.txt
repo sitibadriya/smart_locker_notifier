@@ -21,6 +21,12 @@ Door unsafe                      BAHAYA      Push prioritas tinggi Push priorita
 ESP32 offline                    WASPADA     Push                  Push
 Kondisi kembali normal           RECOVERY    Push sekali         Push sekali
 
+Catatan ESP32 offline (P14):
+- Dideteksi dari field lastSeen di locker-config (detak perangkat tiap ~30 detik).
+- Offline bila lastSeen lebih tua dari "Batas perangkat dianggap mati"
+  (pengaturan/umum.tidakAktifDetik, bawaan 300 detik, diatur di halaman Pengaturan web).
+- Satu WASPADA saat offline, satu RECOVERY saat detak kembali.
+
 Catatan INFO:
 - INFO push hanya untuk fingerprint yang berhasil didaftarkan.
 - Notifikasi pendaftaran tidak mencantumkan nama/jenis jari.
